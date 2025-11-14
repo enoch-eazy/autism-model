@@ -1,0 +1,850 @@
+import os
+import shutil
+import splitfolders
+import tensorflow as tf
+import seaborn as sns
+import matplotlib.pyplot as plt
+loc=r"C:\Users\SBMCODED\Downloads\archive (10)\AutismDataset\consolidated"
+os.makedirs('output', exist_ok=True)
+os.makedirs('output/train', exist_ok=True)
+os.makedirs('output/val', exist_ok=True)
+os.makedirs('output/test', exist_ok=True)
+splitfolders.ratio(loc,output = "output",seed = 42,ratio = (0.80,.1,.1))
+Copying files: 2940 files [00:15, 193.32 files/s]
+len(os.listdir(r"output\train\Non_Autistic")),len(os.listdir(r"output\train\Autistic"))
+(1176, 1176)
+from tensorflow.keras.preprocessing import image_dataset_from_directory
+from tqdm.notebook import tqdm
+train_dir="output/train"
+test_dir="output/test"
+val_dir="output/val"
+train_data=image_dataset_from_directory(train_dir,batch_size=32,image_size=(224,224),label_mode='categorical',shuffle=True,seed=42)
+test_data=image_dataset_from_directory(test_dir,batch_size=32,image_size=(224,224),label_mode='categorical',shuffle=False,seed=42)
+val_data=image_dataset_from_directory(val_dir,batch_size=32,image_size=(224,224),label_mode='categorical',shuffle=False,seed=42)
+Found 2352 files belonging to 2 classes.
+Found 294 files belonging to 2 classes.
+Found 294 files belonging to 2 classes.
+class_names=train_data.class_names
+class_count=len(class_names)
+samples = []
+x = 0
+for i in tqdm(train_data.unbatch()):
+    if (x == 10):
+        break
+    samples.append([i[0], i[1]])
+    x += 1
+0it [00:00, ?it/s]
+images = []
+labels = []
+for i in samples:
+    images.append(i[0])
+    labels.append(class_names[tf.argmax(i[1])])
+len(images), len(labels)
+(10, 10)
+fig = plt.figure(figsize=(20, 8))
+rows = 2
+cols = 5
+x = 1
+for image, label in zip(images, labels):
+    fig.add_subplot(rows, cols, x)
+    plt.imshow(image/255.)
+    plt.axis("off")
+    plt.title(label)
+    x += 1
+No description has been provided for this image
+convolutional neural network (CNN)
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+
+# Define the model
+model = Sequential([
+    Conv2D(16, (3, 3), activation='relu', input_shape=(224, 224, 3)),
+    MaxPooling2D((2, 2)),
+    Conv2D(32, (3, 3), activation='relu'),
+    MaxPooling2D((2, 2)),
+    Conv2D(64, (3, 3), activation='relu'),
+    MaxPooling2D((2, 2)),
+    Flatten(),
+    Dense(64, activation='relu'),
+    Dense(class_count, activation='softmax')
+])
+
+# Compile the model
+model.compile(optimizer='adam',
+              loss='categorical_crossentropy',
+              metrics=['accuracy'])
+
+# Train the model
+history = model.fit(train_data, validation_data=val_data, epochs=10)
+Epoch 1/10
+74/74 [==============================] - 429s 6s/step - loss: 15.6708 - accuracy: 0.6059 - val_loss: 0.6537 - val_accuracy: 0.6293
+Epoch 2/10
+74/74 [==============================] - 436s 6s/step - loss: 0.5827 - accuracy: 0.7028 - val_loss: 0.6965 - val_accuracy: 0.5816
+Epoch 3/10
+74/74 [==============================] - 433s 6s/step - loss: 0.5303 - accuracy: 0.7266 - val_loss: 0.6253 - val_accuracy: 0.6769
+Epoch 4/10
+74/74 [==============================] - 442s 6s/step - loss: 0.4532 - accuracy: 0.7815 - val_loss: 0.6975 - val_accuracy: 0.6667
+Epoch 5/10
+74/74 [==============================] - 471s 6s/step - loss: 0.3345 - accuracy: 0.8406 - val_loss: 0.7801 - val_accuracy: 0.6633
+Epoch 6/10
+74/74 [==============================] - 492s 7s/step - loss: 0.2112 - accuracy: 0.9162 - val_loss: 1.0113 - val_accuracy: 0.6905
+Epoch 7/10
+74/74 [==============================] - 559s 8s/step - loss: 0.1204 - accuracy: 0.9579 - val_loss: 1.0228 - val_accuracy: 0.7211
+Epoch 8/10
+74/74 [==============================] - 559s 8s/step - loss: 0.1148 - accuracy: 0.9643 - val_loss: 1.1063 - val_accuracy: 0.6803
+Epoch 9/10
+74/74 [==============================] - 501s 7s/step - loss: 0.1294 - accuracy: 0.9507 - val_loss: 1.2354 - val_accuracy: 0.7041
+Epoch 10/10
+74/74 [==============================] - 493s 7s/step - loss: 0.0628 - accuracy: 0.9792 - val_loss: 1.4240 - val_accuracy: 0.7075
+Training and validation accuracy
+# Plot training and validation accuracy
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.title('Training and Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.show()
+No description has been provided for this image
+Training and validation loss
+# Plot training and validation loss
+plt.plot(history.history['loss'], label='Training Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.title('Training and Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.show()
+No description has been provided for this image
+CNN accuracy
+import random
+
+# Reset test_data generator to ensure we start from the beginning
+test_data = image_dataset_from_directory(test_dir, batch_size=5, image_size=(224,224),
+                                         label_mode='categorical', shuffle=True, seed=42)
+
+# Number of random images to evaluate
+num_images = 2
+
+# Initialize a variable to count correct predictions
+correct_predictions = 0
+
+# Randomly select num_images individual images from the entire dataset
+random_images = random.sample(list(test_data.as_numpy_iterator()), num_images)
+
+for i, (image_batch, label_batch) in enumerate(random_images):
+    # Predict class labels for the image batch
+    predictions = model.predict(image_batch)
+
+    # Show images and display accuracy
+    fig = plt.figure(figsize=(20, 8))
+    rows = 1
+    cols = len(image_batch)
+    for j in range(len(image_batch)):
+        true_label = class_names[tf.argmax(label_batch[j])]
+        predicted_label = class_names[tf.argmax(predictions[j])]
+        
+        # Check if the prediction is correct
+        is_correct = true_label == predicted_label
+        if is_correct:
+            correct_predictions += 1
+        
+        # Add accuracy text to the image
+        accuracy = "Correct" if is_correct else "Incorrect"
+        title = f"True: {true_label}\nPredicted: {predicted_label}\nAccuracy: {accuracy}"
+        
+        # Plot the image
+        fig.add_subplot(rows, cols, j+1)
+        plt.imshow(image_batch[j]/255.)
+        plt.axis("off")
+        plt.title(title)
+
+    plt.show()
+
+# Calculate overall accuracy
+overall_accuracy = correct_predictions / (num_images * len(image_batch))
+print("Overall Accuracy:", overall_accuracy)
+Found 294 files belonging to 2 classes.
+1/1 [==============================] - 2s 2s/step
+No description has been provided for this image
+1/1 [==============================] - 0s 366ms/step
+No description has been provided for this image
+Overall Accuracy: 1.0
+# Function to detect facial expression in an image
+def detect_expression(image):
+    return "Facial expression detection disabled. This image contains a face."
+CNN accuracy
+import random
+import matplotlib.pyplot as plt
+from gtts import gTTS
+import os
+
+# Function to detect facial expression in an image
+def detect_expression(image):
+    return "Facial expression detection disabled. This image contains a face."
+
+# Reset test_data generator to ensure we start from the beginning
+test_data = image_dataset_from_directory(test_dir, batch_size=5, image_size=(224,224),
+                                         label_mode='categorical', shuffle=True, seed=42)
+
+# Number of random images to evaluate
+num_images = 2
+
+# Initialize a variable to count correct predictions
+correct_predictions = 0
+
+# Randomly select num_images individual images from the entire dataset
+random_images = random.sample(list(test_data.as_numpy_iterator()), num_images)
+
+# Initialize a list to store descriptions for each image
+image_descriptions = []
+
+for i, (image_batch, label_batch) in enumerate(random_images):
+    # Predict class labels for the image batch
+    predictions = model.predict(image_batch)
+
+    # Show images and display accuracy
+    print("Image Descriptions:")
+    for j in range(len(image_batch)):
+        true_label = class_names[tf.argmax(label_batch[j])]
+        predicted_label = class_names[tf.argmax(predictions[j])]
+        
+        # Check if the prediction is correct
+        is_correct = true_label == predicted_label
+        if is_correct:
+            correct_predictions += 1
+        
+        # Generate a description for the image
+        if predicted_label == 'Autistic':
+            expression = detect_expression(image_batch[j])
+            if expression:
+                description = f"This image is predicted to be {predicted_label}. The expression appears to be {expression}."
+            else:
+                description = f"This image is predicted to be {predicted_label}. Facial expression detection is disabled."
+        else:
+            description = f"This image is predicted to be {predicted_label} based on the features detected by the model."
+            
+        image_descriptions.append(description)
+        
+        # Display the image
+        plt.imshow(image_batch[j]/255.)
+        plt.axis("off")
+        plt.title(description)
+        plt.show()
+
+        # Print the description
+        print(f"Image {j+1}:")
+        print(description)
+        print()
+
+# Calculate overall accuracy
+overall_accuracy = correct_predictions / (num_images * len(image_batch))
+print("Overall Accuracy:", overall_accuracy)
+print(f"The overall accuracy is {overall_accuracy:.2%}.")
+
+# Convert overall accuracy to speech and play it
+overall_accuracy_text = f"The overall accuracy is {overall_accuracy:.2%}."
+tts_overall_accuracy = gTTS(text=overall_accuracy_text, lang='en')
+tts_overall_accuracy.save("overall_accuracy.mp3")
+os.system("start overall_accuracy.mp3")  # Play the sound for overall accuracy
+Found 294 files belonging to 2 classes.
+1/1 [==============================] - 0s 467ms/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+1/1 [==============================] - 0s 374ms/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+Overall Accuracy: 0.5
+The overall accuracy is 50.00%.
+0
+MobileNetv2
+from tensorflow.keras.applications import MobileNetV2
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import GlobalAveragePooling2D, Dense
+
+# Load the pre-trained MobileNetV2 model without the top classification layer
+base_model = MobileNetV2(weights='imagenet', include_top=False, input_shape=(224, 224, 3))
+
+# Freeze the layers of the pre-trained model
+for layer in base_model.layers:
+    layer.trainable = False
+
+# Create a new model on top of the pre-trained model
+model = Sequential([
+    base_model,
+    GlobalAveragePooling2D(),
+    Dense(128, activation='relu'),
+    Dense(class_count, activation='softmax')
+])
+
+# Compile the model
+model.compile(optimizer='adam',
+              loss='categorical_crossentropy',
+              metrics=['accuracy'])
+
+# Train the model
+history = model.fit(train_data, validation_data=val_data, epochs=10)
+Epoch 1/10
+74/74 [==============================] - 487s 6s/step - loss: 0.6772 - accuracy: 0.6420 - val_loss: 0.5868 - val_accuracy: 0.6531
+Epoch 2/10
+74/74 [==============================] - 450s 6s/step - loss: 0.5719 - accuracy: 0.7075 - val_loss: 0.5802 - val_accuracy: 0.6769
+Epoch 3/10
+74/74 [==============================] - 430s 6s/step - loss: 0.5100 - accuracy: 0.7368 - val_loss: 0.5974 - val_accuracy: 0.7007
+Epoch 4/10
+74/74 [==============================] - 543s 7s/step - loss: 0.4764 - accuracy: 0.7662 - val_loss: 0.5573 - val_accuracy: 0.7075
+Epoch 5/10
+74/74 [==============================] - 643s 9s/step - loss: 0.4575 - accuracy: 0.7810 - val_loss: 0.5724 - val_accuracy: 0.6837
+Epoch 6/10
+74/74 [==============================] - 612s 8s/step - loss: 0.4379 - accuracy: 0.8006 - val_loss: 0.7024 - val_accuracy: 0.6395
+Epoch 7/10
+74/74 [==============================] - 528s 7s/step - loss: 0.4621 - accuracy: 0.7849 - val_loss: 0.5878 - val_accuracy: 0.6939
+Epoch 8/10
+74/74 [==============================] - 433s 6s/step - loss: 0.4134 - accuracy: 0.8172 - val_loss: 0.5657 - val_accuracy: 0.7177
+Epoch 9/10
+74/74 [==============================] - 424s 6s/step - loss: 0.4003 - accuracy: 0.8168 - val_loss: 0.5780 - val_accuracy: 0.7041
+Epoch 10/10
+74/74 [==============================] - 426s 6s/step - loss: 0.3758 - accuracy: 0.8278 - val_loss: 0.5975 - val_accuracy: 0.7143
+mobilenetv2 training and validation accuracy
+# Plot training and validation accuracy
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.title('Training and Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.show()
+No description has been provided for this image
+mobilenetv2 training and validation loss
+# Plot training and validation loss
+plt.plot(history.history['loss'], label='Training Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.title('Training and Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.show()
+No description has been provided for this image
+mobilenetv2 accuracy
+# Function to detect facial expression in an image
+def detect_expression(image):
+    return "Facial expression detection disabled. This image contains a face."
+
+# Reset test_data generator to ensure we start from the beginning
+test_data = image_dataset_from_directory(test_dir, batch_size=5, image_size=(224,224),
+                                         label_mode='categorical', shuffle=True, seed=42)
+
+# Number of random images to evaluate
+num_images = 2
+
+# Initialize a variable to count correct predictions
+correct_predictions = 0
+
+# Randomly select num_images individual images from the entire dataset
+random_images = random.sample(list(test_data.as_numpy_iterator()), num_images)
+
+# Initialize a list to store descriptions for each image
+image_descriptions = []
+
+for i, (image_batch, label_batch) in enumerate(random_images):
+    # Predict class labels for the image batch
+    predictions = model.predict(image_batch)
+
+    # Show images and display accuracy
+    print("Image Descriptions:")
+    for j in range(len(image_batch)):
+        true_label = class_names[tf.argmax(label_batch[j])]
+        predicted_label = class_names[tf.argmax(predictions[j])]
+        
+        # Check if the prediction is correct
+        is_correct = true_label == predicted_label
+        if is_correct:
+            correct_predictions += 1
+        
+        # Generate a description for the image
+        if predicted_label == 'Autistic':
+            expression = detect_expression(image_batch[j])
+            if expression:
+                description = f"This image is predicted to be {predicted_label}. The expression appears to be {expression}."
+            else:
+                description = f"This image is predicted to be {predicted_label}. Facial expression detection is disabled."
+        else:
+            description = f"This image is predicted to be {predicted_label} based on the features detected by the model."
+            
+        image_descriptions.append(description)
+        
+        # Display the image
+        plt.imshow(image_batch[j]/255.)
+        plt.axis("off")
+        plt.title(description)
+        plt.show()
+
+        # Print the description
+        print(f"Image {j+1}:")
+        print(description)
+        print()
+
+# Calculate overall accuracy
+overall_accuracy = correct_predictions / (num_images * len(image_batch))
+print("Overall Accuracy:", overall_accuracy)
+print(f"The overall accuracy is {overall_accuracy:.2%}.")
+
+# Convert overall accuracy to speech and play it
+overall_accuracy_text = f"The overall accuracy is {overall_accuracy:.2%}."
+tts_overall_accuracy = gTTS(text=overall_accuracy_text, lang='en')
+tts_overall_accuracy.save("overall_accuracy.mp3")
+os.system("start overall_accuracy.mp3")  # Play the sound for overall accuracy
+Found 294 files belonging to 2 classes.
+1/1 [==============================] - 5s 5s/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+1/1 [==============================] - 1s 865ms/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+Overall Accuracy: 0.7
+The overall accuracy is 70.00%.
+0
+EfficientNetBo
+from tensorflow.keras.applications import EfficientNetB0
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import GlobalAveragePooling2D, Dense
+
+# Load the pre-trained EfficientNetB0 model without the top classification layer
+base_model = EfficientNetB0(weights='imagenet', include_top=False, input_shape=(224, 224, 3))
+
+# Freeze the layers of the pre-trained model
+for layer in base_model.layers:
+    layer.trainable = False
+
+# Create a new model on top of the pre-trained model
+model = Sequential([
+    base_model,
+    GlobalAveragePooling2D(),
+    Dense(128, activation='relu'),
+    Dense(class_count, activation='softmax')
+])
+
+# Compile the model
+model.compile(optimizer='adam',
+              loss='categorical_crossentropy',
+              metrics=['accuracy'])
+
+# Train the model
+history = model.fit(train_data, validation_data=val_data, epochs=10)
+Epoch 1/10
+74/74 [==============================] - 812s 10s/step - loss: 0.5193 - accuracy: 0.7453 - val_loss: 0.4364 - val_accuracy: 0.7755
+Epoch 2/10
+74/74 [==============================] - 764s 10s/step - loss: 0.4134 - accuracy: 0.8014 - val_loss: 0.4278 - val_accuracy: 0.7925
+Epoch 3/10
+74/74 [==============================] - 770s 10s/step - loss: 0.3576 - accuracy: 0.8401 - val_loss: 0.4302 - val_accuracy: 0.7789
+Epoch 4/10
+74/74 [==============================] - 763s 10s/step - loss: 0.3220 - accuracy: 0.8631 - val_loss: 0.4539 - val_accuracy: 0.7789
+Epoch 5/10
+74/74 [==============================] - 774s 10s/step - loss: 0.2797 - accuracy: 0.8861 - val_loss: 0.4233 - val_accuracy: 0.8061
+Epoch 6/10
+74/74 [==============================] - 781s 11s/step - loss: 0.2592 - accuracy: 0.9001 - val_loss: 0.4348 - val_accuracy: 0.7959
+Epoch 7/10
+74/74 [==============================] - 764s 10s/step - loss: 0.2281 - accuracy: 0.9103 - val_loss: 0.4458 - val_accuracy: 0.8163
+Epoch 8/10
+74/74 [==============================] - 764s 10s/step - loss: 0.1962 - accuracy: 0.9260 - val_loss: 0.4491 - val_accuracy: 0.8333
+Epoch 9/10
+74/74 [==============================] - 824s 11s/step - loss: 0.1757 - accuracy: 0.9358 - val_loss: 0.4787 - val_accuracy: 0.7959
+Epoch 10/10
+74/74 [==============================] - 809s 11s/step - loss: 0.1457 - accuracy: 0.9460 - val_loss: 0.4345 - val_accuracy: 0.8537
+EficientNetBo training and validation accuracy
+# Plot training and validation accuracy
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.title('Training and Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.show()
+No description has been provided for this image
+EfficientNetBo training and validation loss
+# Plot training and validation loss
+plt.plot(history.history['loss'], label='Training Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.title('Training and Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.show()
+No description has been provided for this image
+EfficientBo Accuracy
+# Function to detect facial expression in an image
+def detect_expression(image):
+    return "Facial expression detection disabled. This image contains a face."
+
+# Reset test_data generator to ensure we start from the beginning
+test_data = image_dataset_from_directory(test_dir, batch_size=5, image_size=(224,224),
+                                         label_mode='categorical', shuffle=True, seed=42)
+
+# Number of random images to evaluate
+num_images = 2
+
+# Initialize a variable to count correct predictions
+correct_predictions = 0
+
+# Randomly select num_images individual images from the entire dataset
+random_images = random.sample(list(test_data.as_numpy_iterator()), num_images)
+
+# Initialize a list to store descriptions for each image
+image_descriptions = []
+
+for i, (image_batch, label_batch) in enumerate(random_images):
+    # Predict class labels for the image batch
+    predictions = model.predict(image_batch)
+
+    # Show images and display accuracy
+    print("Image Descriptions:")
+    for j in range(len(image_batch)):
+        true_label = class_names[tf.argmax(label_batch[j])]
+        predicted_label = class_names[tf.argmax(predictions[j])]
+        
+        # Check if the prediction is correct
+        is_correct = true_label == predicted_label
+        if is_correct:
+            correct_predictions += 1
+        
+        # Generate a description for the image
+        if predicted_label == 'Autistic':
+            expression = detect_expression(image_batch[j])
+            if expression:
+                description = f"This image is predicted to be {predicted_label}. The expression appears to be {expression}."
+            else:
+                description = f"This image is predicted to be {predicted_label}. Facial expression detection is disabled."
+        else:
+            description = f"This image is predicted to be {predicted_label} based on the features detected by the model."
+            
+        image_descriptions.append(description)
+        
+        # Display the image
+        plt.imshow(image_batch[j]/255.)
+        plt.axis("off")
+        plt.title(description)
+        plt.show()
+
+        # Print the description
+        print(f"Image {j+1}:")
+        print(description)
+        print()
+
+# Calculate overall accuracy
+overall_accuracy = correct_predictions / (num_images * len(image_batch))
+print("Overall Accuracy:", overall_accuracy)
+print(f"The overall accuracy is {overall_accuracy:.2%}.")
+
+# Convert overall accuracy to speech and play it
+overall_accuracy_text = f"The overall accuracy is {overall_accuracy:.2%}."
+tts_overall_accuracy = gTTS(text=overall_accuracy_text, lang='en')
+tts_overall_accuracy.save("overall_accuracy.mp3")
+os.system("start overall_accuracy.mp3")  # Play the sound for overall accuracy
+Found 294 files belonging to 2 classes.
+1/1 [==============================] - 8s 8s/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+1/1 [==============================] - 2s 2s/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+Overall Accuracy: 0.9
+The overall accuracy is 90.00%.
+0
+ResNet50
+from tensorflow.keras.applications import ResNet50
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import GlobalAveragePooling2D, Dense
+
+# Load the pre-trained ResNet50 model without the top classification layer
+base_model = ResNet50(weights='imagenet', include_top=False, input_shape=(224, 224, 3))
+
+# Freeze the layers of the pre-trained model
+for layer in base_model.layers:
+    layer.trainable = False
+
+# Create a new model on top of the pre-trained model
+model = Sequential([
+    base_model,
+    GlobalAveragePooling2D(),
+    Dense(128, activation='relu'),
+    Dense(class_count, activation='softmax')
+])
+
+# Compile the model
+model.compile(optimizer='adam',
+              loss='categorical_crossentropy',
+              metrics=['accuracy'])
+
+# Train the model
+history = model.fit(train_data, validation_data=val_data, epochs=10)
+Epoch 1/10
+74/74 [==============================] - 2405s 32s/step - loss: 0.5202 - accuracy: 0.7623 - val_loss: 0.6759 - val_accuracy: 0.6735
+Epoch 2/10
+74/74 [==============================] - 1946s 26s/step - loss: 0.4010 - accuracy: 0.8134 - val_loss: 0.4140 - val_accuracy: 0.8027
+Epoch 3/10
+74/74 [==============================] - 1926s 26s/step - loss: 0.3598 - accuracy: 0.8401 - val_loss: 0.4077 - val_accuracy: 0.7959
+Epoch 4/10
+74/74 [==============================] - 1563s 21s/step - loss: 0.3368 - accuracy: 0.8512 - val_loss: 0.4859 - val_accuracy: 0.7959
+Epoch 5/10
+74/74 [==============================] - 1400s 19s/step - loss: 0.2892 - accuracy: 0.8724 - val_loss: 0.4081 - val_accuracy: 0.8095
+Epoch 6/10
+74/74 [==============================] - 1385s 19s/step - loss: 0.2523 - accuracy: 0.8950 - val_loss: 0.3883 - val_accuracy: 0.8095
+Epoch 7/10
+74/74 [==============================] - 1350s 18s/step - loss: 0.2302 - accuracy: 0.9060 - val_loss: 0.4060 - val_accuracy: 0.8163
+Epoch 8/10
+74/74 [==============================] - 1305s 18s/step - loss: 0.1861 - accuracy: 0.9230 - val_loss: 0.4206 - val_accuracy: 0.8129
+Epoch 9/10
+74/74 [==============================] - 2916s 40s/step - loss: 0.1871 - accuracy: 0.9226 - val_loss: 0.4400 - val_accuracy: 0.8265
+Epoch 10/10
+74/74 [==============================] - 1946s 26s/step - loss: 0.1729 - accuracy: 0.9311 - val_loss: 0.4061 - val_accuracy: 0.8095
+ResNet50 training and validation accuracy
+# Plot training and validation accuracy
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.title('Training and Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.legend()
+plt.show()
+No description has been provided for this image
+ResNet50 training and validation loss
+# Plot training and validation loss
+plt.plot(history.history['loss'], label='Training Loss')
+plt.plot(history.history['val_loss'], label='Validation Loss')
+plt.title('Training and Validation Loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.legend()
+plt.show()
+No description has been provided for this image
+ResNet50 Accuracy
+# Function to detect facial expression in an image
+def detect_expression(image):
+    return "Facial expression detection disabled. This image contains a face."
+
+# Reset test_data generator to ensure we start from the beginning
+test_data = image_dataset_from_directory(test_dir, batch_size=5, image_size=(224,224),
+                                         label_mode='categorical', shuffle=True, seed=42)
+
+# Number of random images to evaluate
+num_images = 2
+
+# Initialize a variable to count correct predictions
+correct_predictions = 0
+
+# Randomly select num_images individual images from the entire dataset
+random_images = random.sample(list(test_data.as_numpy_iterator()), num_images)
+
+# Initialize a list to store descriptions for each image
+image_descriptions = []
+
+for i, (image_batch, label_batch) in enumerate(random_images):
+    # Predict class labels for the image batch
+    predictions = model.predict(image_batch)
+
+    # Show images and display accuracy
+    print("Image Descriptions:")
+    for j in range(len(image_batch)):
+        true_label = class_names[tf.argmax(label_batch[j])]
+        predicted_label = class_names[tf.argmax(predictions[j])]
+        
+        # Check if the prediction is correct
+        is_correct = true_label == predicted_label
+        if is_correct:
+            correct_predictions += 1
+        
+        # Generate a description for the image
+        if predicted_label == 'Autistic':
+            expression = detect_expression(image_batch[j])
+            if expression:
+                description = f"This image is predicted to be {predicted_label}. The expression appears to be {expression}."
+            else:
+                description = f"This image is predicted to be {predicted_label}. Facial expression detection is disabled."
+        else:
+            description = f"This image is predicted to be {predicted_label} based on the features detected by the model."
+            
+        image_descriptions.append(description)
+        
+        # Display the  
+        plt.imshow(image_batch[j]/255.)
+        plt.axis("off")
+        plt.title(description)
+        plt.show()
+
+        # Print the description
+        print(f"Image {j+1}:")
+        print(description)
+        print()
+
+# Calculate overall accuracy
+overall_accuracy = correct_predictions / (num_images * len(image_batch))
+print("Overall Accuracy:", overall_accuracy)
+print(f"The overall accuracy is {overall_accuracy:.2%}.")
+
+# Convert overall accuracy to speech and play it
+overall_accuracy_text = f"The overall accuracy is {overall_accuracy:.2%}."
+tts_overall_accuracy = gTTS(text=overall_accuracy_text, lang='en')
+tts_overall_accuracy.save("overall_accuracy.mp3")
+os.system("start overall_accuracy.mp3")  # Play the sound for overall accuracy
+Found 294 files belonging to 2 classes.
+1/1 [==============================] - 12s 12s/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+1/1 [==============================] - 4s 4s/step
+Image Descriptions:
+No description has been provided for this image
+Image 1:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 2:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 3:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 4:
+This image is predicted to be Autistic. The expression appears to be Facial expression detection disabled. This image contains a face..
+
+No description has been provided for this image
+Image 5:
+This image is predicted to be Non_Autistic based on the features detected by the model.
+
+Overall Accuracy: 0.7
+The overall accuracy is 70.00%.
+0
+ 
