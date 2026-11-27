@@ -104,12 +104,17 @@ autism-model/
 │   ├── metrics.json             # Test/validation metrics and training history
 │   ├── training_curves.png
 │   └── confusion_matrix.png
-├── web/                         # Static web app (deployed to Vercel)
+├── web/                         # "AutismLens" React + Vite web app (deployed to Vercel)
 │   ├── index.html
-│   ├── app.js                   # Loads the model and runs inference with TensorFlow.js
-│   ├── styles.css
-│   ├── vercel.json              # Security headers and caching
-│   └── model/                   # TF.js model (model.json + weight shards + metadata.json)
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── components/          # Hero + Classifier, HowItWorks, ModelInfo, Comparison, plus motion helpers
+│   │   ├── lib/classifier.js    # Loads the model and runs inference with TensorFlow.js
+│   │   ├── lib/motion.js        # Scroll, in-view and count-up hooks (no animation library)
+│   │   └── styles.css
+│   ├── public/model/            # TF.js model (model.json + weight shards + metadata.json)
+│   ├── vite.config.js
+│   └── vercel.json              # Build settings, security headers and caching
 ├── requirements.txt
 └── README.md
 ```
@@ -160,7 +165,7 @@ python src/train.py --download
 # Or use a copy you already downloaded and extracted
 python src/train.py --data-dir path/to/AutismDataset/consolidated
 
-# Also export the model for the web app (writes web/model/)
+# Also export the model for the web app (writes web/public/model/)
 python src/train.py --download --export-web
 ```
 
@@ -171,7 +176,7 @@ python src/train.py --download --export-web
 | `--epochs` | 10 | Training epochs for the dense head |
 | `--seed` | 42 | Seed for the train/val/test split and training |
 | `--output-dir` | `artifacts/` | Where the Keras model, SavedModel and split are written |
-| `--export-web` | off | Convert to TensorFlow.js in `web/model/` |
+| `--export-web` | off | Convert to TensorFlow.js in `web/public/model/` |
 
 Training takes a few minutes on a laptop CPU. Most of that time is the single feature-extraction pass;
 training the head takes seconds. Outputs:
@@ -218,26 +223,30 @@ Change the dataset path in the second cell to your local `AutismDataset/consolid
 
 ## Running the web app
 
-The app is plain HTML, CSS and JavaScript with no build step. It needs to be served over HTTP (not opened
-as a file) so the browser can fetch the model:
+The app is built with React and [Vite](https://vite.dev). It needs Node.js 20 or newer.
 
 ```bash
-python -m http.server 8000 --directory web
-# then open http://localhost:8000
+cd web
+npm install
+npm run dev        # development server at http://localhost:5173
+npm run build      # production build in web/dist/
+npm run preview    # serve the production build at http://localhost:4173
 ```
+
+TensorFlow.js is bundled from npm (the modular `tfjs-core`, `tfjs-converter` and WebGL/CPU backends) and
+loaded lazily in its own chunk, so the page renders before the model library downloads.
 
 ## Deployment
 
-The `web/` folder is deployed to [Vercel](https://vercel.com) as a static site:
+The `web/` folder is deployed to [Vercel](https://vercel.com), which runs `npm run build` and serves `dist/`:
 
 ```bash
 cd web
 npx vercel@latest deploy --prod
 ```
 
-`web/vercel.json` sets a Content Security Policy and other security headers, and caches the model files.
-TensorFlow.js is loaded from jsDelivr at a pinned version with a Subresource Integrity hash. After
-retraining, run `python src/train.py ... --export-web` and redeploy.
+`web/vercel.json` sets the build settings, a Content Security Policy and other security headers, and caches
+the model files and hashed assets. After retraining, run `python src/train.py ... --export-web` and redeploy.
 
 To redeploy automatically on every push, connect the GitHub repository in the Vercel dashboard
 (**Project → Settings → Git**) and set the **Root Directory** to `web`.

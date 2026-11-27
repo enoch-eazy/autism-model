@@ -18,7 +18,7 @@ Outputs (all paths relative to ``--output-dir``, default ``artifacts/``):
 * ``metrics.json``               - test-set metrics and training history
 
 Plots are written to ``reports/`` and, with ``--export-web``, a TensorFlow.js
-graph model is written to ``web/model/`` for the browser app.
+graph model is written to ``web/public/model/`` for the browser app.
 
 Usage::
 
@@ -57,8 +57,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--reports-dir", type=Path, default=ROOT / "reports")
     p.add_argument("--epochs", type=int, default=10)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--export-web", action="store_true", help="Convert the trained model to TensorFlow.js in web/model/.")
-    p.add_argument("--web-model-dir", type=Path, default=ROOT / "web" / "model")
+    p.add_argument("--export-web", action="store_true", help="Convert the trained model to TensorFlow.js in web/public/model/.")
+    p.add_argument("--web-model-dir", type=Path, default=ROOT / "web" / "public" / "model")
     return p.parse_args()
 
 
