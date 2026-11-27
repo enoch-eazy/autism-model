@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# Model weights and images must never get line-ending conversion
+*.weights binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.keras binary
+*.h5 binary
